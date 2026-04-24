@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Beat The Clock - Player</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --accent: #2ecc71;
+    --danger: #e74c3c;
+    --warning: #f1c40f;
+    --ink: #f8f9ff;
+    --muted: #686e82;
+    --line: #25283a;
+  }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: #090910;
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2rem 1.5rem 2.4rem;
+  }
+
+  .top {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.55rem;
+    text-align: center;
+  }
+
+  .connection-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 26px;
+    padding: 0.28rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: #81879e;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .connection-pill .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #5b6278;
+  }
+
+  .connection-pill.online {
+    color: #cef7df;
+    border-color: rgba(46,204,113,0.35);
+  }
+
+  .connection-pill.online .dot {
+    background: var(--accent);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+
+  .player-label {
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #555b70;
+  }
+
+  .player-name-display {
+    max-width: 100%;
+    min-height: 2.2rem;
+    color: var(--accent);
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    overflow-wrap: anywhere;
+  }
+
+  .timer-section {
+    width: min(100%, 460px);
+    text-align: center;
+  }
+
+  .clock {
+    color: var(--accent);
+    font-size: clamp(3.4rem, 22vw, 6.5rem);
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+    line-height: 1;
+    transition: color 0.2s;
+  }
+
+  .clock.grey { color: #34384a; }
+  .clock.green { color: #2ecc71; }
+  .clock.yellow { color: var(--warning); }
+  .clock.orange { color: #e67e22; }
+  .clock.red { color: var(--danger); }
+
+  .pulse { animation: pulse 0.5s ease-in-out infinite alternate; }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.35; } }
+
+  .bar-track {
+    width: 100%;
+    height: 5px;
+    background: #1a1d2b;
+    border-radius: 3px;
+    margin-top: 1rem;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: var(--accent);
+    transition: width 0.07s linear, background 0.2s;
+  }
+
+  .btn-wrap {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  #main-btn {
+    width: min(75vw, 280px);
+    height: min(75vw, 280px);
+    border: 3px solid var(--accent);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+    font-size: 1.45rem;
+    font-weight: 850;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    transition: background 0.12s, transform 0.08s, border-color 0.2s, color 0.2s, opacity 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #main-btn:active {
+    transform: scale(0.94);
+    background: rgba(255,255,255,0.06);
+  }
+
+  #main-btn:disabled {
+    cursor: default;
+    opacity: 0.72;
+  }
+
+  #main-btn.running {
+    background: var(--accent);
+    color: #090910;
+  }
+
+  #main-btn.game-over {
+    border-color: #34384a;
+    color: #42475b;
+  }
+
+  #main-btn.winner {
+    border-color: var(--warning);
+    color: var(--warning);
+    animation: glow 1.2s ease-in-out infinite alternate;
+  }
+
+  @keyframes glow {
+    from { box-shadow: 0 0 15px rgba(241,196,15,0.2); }
+    to { box-shadow: 0 0 40px rgba(241,196,15,0.6); }
+  }
+
+  #status-text {
+    min-height: 1.2em;
+    color: #555b70;
+    font-size: 0.78rem;
+    font-weight: 750;
+    letter-spacing: 0.1em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  #status-text.running { color: var(--accent); }
+  #status-text.danger { color: var(--danger); }
+  #status-text.winner { color: var(--warning); }
+
+  .name-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  #name-input {
+    width: 150px;
+    background: #11131d;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: #d4d7e6;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.9rem;
+    text-align: center;
+  }
+
+  #name-input:focus {
+    border-color: var(--accent);
+    outline: none;
+  }
+
+  .btn-small {
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: #9aa0b8;
+    cursor: pointer;
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    padding: 0.45rem 0.8rem;
+    text-transform: uppercase;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+
+  .btn-small:hover {
+    border-color: #6f758e;
+    color: #eef1ff;
+    background: rgba(255,255,255,0.04);
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="connection-pill" id="connection-pill">
+    <span class="dot"></span>
+    <span id="connection-text">Connecting</span>
+  </div>
+  <div class="player-label">Player</div>
+  <div class="player-name-display" id="name-display">-</div>
+</div>
+
+<div class="timer-section">
+  <div class="clock grey" id="clock">0:00.0</div>
+  <div class="bar-track">
+    <div class="bar-fill" id="bar" style="width:100%"></div>
+  </div>
+</div>
+
+<div class="btn-wrap">
+  <button id="main-btn" onclick="toggleTimer()">Start</button>
+  <div id="status-text">Waiting</div>
+  <div class="name-row">
+    <input id="name-input" type="text" maxlength="20" placeholder="Your name">
+    <button class="btn-small" onclick="saveName()">Save</button>
+  </div>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const PID = params.get('p') === '2' ? '2' : '1';
+  const ACCENT = PID === '1' ? '#2ecc71' : '#3b82f6';
+
+  document.documentElement.style.setProperty('--accent', ACCENT);
+
+  let roundTime = 30;
+  let myTime = 30;
+  let myRunning = false;
+  let opponentRunning = false;
+  let opponentName = 'Opponent';
+  let gameOver = false;
+  let amWinner = false;
+  let actionLocked = false;
+  let connected = false;
+
+  const $clock = document.getElementById('clock');
+  const $bar = document.getElementById('bar');
+  const $btn = document.getElementById('main-btn');
+  const $status = document.getElementById('status-text');
+  const $nameDisp = document.getElementById('name-display');
+  const $nameIn = document.getElementById('name-input');
+  const $connectionPill = document.getElementById('connection-pill');
+  const $connectionText = document.getElementById('connection-text');
+
+  function vibrate(pattern) {
+    if ('vibrate' in navigator) {
+      navigator.vibrate(pattern);
+    }
+  }
+
+  function fmtTime(secs) {
+    const s = Math.max(0, secs);
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    const tenth = Math.floor((s % 1) * 10);
+    return `${m}:${String(sec).padStart(2, '0')}.${tenth}`;
+  }
+
+  function colorForTime(t, total) {
+    const pct = total > 0 ? t / total : 0;
+    if (pct > 0.5) return 'green';
+    if (pct > 0.25) return 'yellow';
+    if (pct > 0.1) return 'orange';
+    return 'red';
+  }
+
+  function setConnected(isConnected) {
+    connected = isConnected;
+    $connectionPill.classList.toggle('online', connected);
+    $connectionText.textContent = connected ? 'Connected' : 'Reconnecting';
+  }
+
+  function setButtonLocked(locked) {
+    actionLocked = locked;
+    $btn.disabled = locked || gameOver || opponentRunning;
+  }
+
+  function render() {
+    $clock.textContent = fmtTime(myTime);
+    $bar.style.width = `${Math.max(0, Math.min(100, myTime / roundTime * 100)).toFixed(1)}%`;
+
+    $clock.className = 'clock';
+    $btn.className = '';
+    $btn.disabled = actionLocked || gameOver || opponentRunning;
+
+    if (gameOver) {
+      if (amWinner) {
+        $clock.classList.add('green');
+        $btn.classList.add('winner');
+        $btn.textContent = 'You Win';
+        $status.textContent = 'Winner';
+        $status.className = 'winner';
+        $bar.style.background = '#f1c40f';
+      } else {
+        $clock.classList.add('red', 'pulse');
+        $btn.classList.add('game-over');
+        $btn.textContent = "Time's Up";
+        $status.textContent = 'Better luck next time';
+        $status.className = 'danger';
+        $bar.style.background = '#c0392b';
+      }
+    } else if (myRunning) {
+      const clockColor = colorForTime(myTime, roundTime);
+      $clock.classList.add(clockColor);
+      $btn.classList.add('running');
+      $btn.textContent = 'Pass';
+      $status.textContent = 'Your clock';
+      $status.className = 'running';
+      $bar.style.background = ACCENT;
+    } else if (opponentRunning) {
+      $clock.classList.add('grey');
+      $btn.textContent = 'Waiting';
+      $status.textContent = `${opponentName}'s clock`;
+      $status.className = '';
+      $bar.style.background = '#34384a';
+    } else {
+      $clock.classList.add(myTime > 0 ? 'grey' : 'red');
+      $btn.textContent = myTime > 0 ? 'Start' : 'Done';
+      $status.textContent = myTime > 0 ? 'Press to start' : "Time's up";
+      $status.className = '';
+      $bar.style.background = '#34384a';
+    }
+  }
+
+  function applyState(state) {
+    const wasGameOver = gameOver;
+
+    roundTime = state.round_time;
+    const p = state.players[PID];
+    const otherPid = PID === '1' ? '2' : '1';
+    const other = state.players[otherPid];
+    myTime = p.time;
+    myRunning = p.running;
+    opponentRunning = other.running;
+    opponentName = other.name;
+    gameOver = state.game_over;
+    amWinner = state.winner === PID;
+    $nameDisp.textContent = p.name;
+    $nameIn.placeholder = p.name;
+    render();
+
+    if (!wasGameOver && gameOver) {
+      vibrate(amWinner ? [35, 45, 90] : 160);
+    }
+  }
+
+  const es = new EventSource(`/events?role=player&pid=${PID}`);
+  es.onopen = () => setConnected(true);
+  es.onerror = () => setConnected(false);
+  es.onmessage = event => {
+    const msg = JSON.parse(event.data);
+    if (msg.type === 'state') {
+      applyState(msg.state);
+    } else if (msg.type === 'tick' && msg.pid === PID) {
+      myTime = msg.time;
+      $clock.textContent = fmtTime(myTime);
+      $bar.style.width = `${Math.max(0, Math.min(100, myTime / roundTime * 100)).toFixed(1)}%`;
+      if (!gameOver) {
+        $clock.className = `clock ${colorForTime(myTime, roundTime)}`;
+      }
+    }
+  };
+
+  async function postAction(payload) {
+    const response = await fetch('/action', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({error: 'Action failed'}));
+      throw new Error(body.error || 'Action failed');
+    }
+  }
+
+  async function toggleTimer() {
+    if (gameOver || actionLocked || opponentRunning) return;
+
+    vibrate(myRunning ? 25 : [25, 35, 25]);
+    setButtonLocked(true);
+    try {
+      await postAction({type: 'toggle', pid: PID});
+    } catch (error) {
+      $status.textContent = error.message;
+      $status.className = 'danger';
+    } finally {
+      setTimeout(() => setButtonLocked(false), 260);
+    }
+  }
+
+  async function saveName() {
+    const name = $nameIn.value.trim();
+    if (!name) return;
+
+    try {
+      await postAction({type: 'set_name', pid: PID, name});
+      $nameIn.value = '';
+      vibrate(20);
+    } catch (error) {
+      $status.textContent = error.message;
+      $status.className = 'danger';
+    }
+  }
+
+  $nameIn.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      saveName();
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Beat The Clock - Host</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --p1: #2ecc71;
+    --p2: #3b82f6;
+    --danger: #e74c3c;
+    --warning: #f1c40f;
+    --ink: #f5f7fb;
+    --muted: #707489;
+    --panel: #11121b;
+    --line: #25283a;
+  }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: #090910;
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    user-select: none;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2rem;
+    padding: 1rem 2rem 0.9rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  header h1 {
+    font-size: 1.5rem;
+    font-weight: 850;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #eef1ff;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .controls label {
+    font-size: 0.78rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .controls input[type=number] {
+    width: 76px;
+    background: #171927;
+    border: 1px solid #32364d;
+    color: #d6d9e8;
+    padding: 0.38rem 0.55rem;
+    border-radius: 6px;
+    font-size: 0.9rem;
+  }
+
+  .btn-reset {
+    background: transparent;
+    border: 1px solid #363a52;
+    color: #d4d7e6;
+    padding: 0.42rem 1rem;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+
+  .btn-reset:hover {
+    border-color: #737894;
+    background: rgba(255,255,255,0.04);
+  }
+
+  .arena {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 0;
+  }
+
+  .panel {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    min-width: 0;
+    padding: 1.6rem 2rem 1.2rem;
+    position: relative;
+    transition: background 0.25s;
+  }
+
+  .panel.p1 { border-right: 1px solid var(--line); }
+  .panel.active { background: rgba(255,255,255,0.035); }
+  .panel.loser { background: rgba(231,76,60,0.13); }
+  .panel.champ { background: rgba(46,204,113,0.12); }
+
+  .player-core {
+    align-self: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  .player-name {
+    max-width: 100%;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #85899f;
+    margin-bottom: 0.8rem;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  .panel.active .player-name { color: #d5d9e9; }
+  .panel.champ .player-name { color: var(--p1); }
+  .panel.loser .player-name { color: var(--danger); }
+
+  .clock {
+    font-size: clamp(4.3rem, 12vw, 9rem);
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+    line-height: 1;
+    transition: color 0.2s;
+  }
+
+  .clock.green { color: var(--p1); }
+  .clock.yellow { color: var(--warning); }
+  .clock.orange { color: #e67e22; }
+  .clock.red { color: var(--danger); }
+  .clock.grey { color: #44485d; }
+
+  .pulse { animation: pulse 0.6s ease-in-out infinite alternate; }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.42; } }
+
+  .badge {
+    min-width: 112px;
+    margin-top: 1rem;
+    padding: 0.36rem 1rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .badge.running { background: var(--p1); color: #06120b; }
+  .badge.paused { background: #202332; color: #777d96; border: 1px solid #303448; }
+  .badge.out { background: #c0392b; color: #fff; }
+  .badge.winner { background: var(--warning); color: #181405; }
+
+  .bar-track {
+    width: min(70%, 320px);
+    height: 5px;
+    background: #191b28;
+    border-radius: 3px;
+    margin-top: 1.4rem;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.07s linear, background 0.2s;
+  }
+
+  .join-panel {
+    width: min(100%, 520px);
+    justify-self: center;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.85rem 1rem;
+    align-items: center;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .qr-code {
+    width: 112px;
+    height: 112px;
+    border-radius: 6px;
+    background: #fff;
+    padding: 6px;
+  }
+
+  .join-meta {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .connection {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: #7b8198;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .connection-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #5b6278;
+  }
+
+  .connection.online { color: #c9f9dd; }
+  .connection.online .connection-dot {
+    background: var(--p1);
+    box-shadow: 0 0 14px rgba(46,204,113,0.72);
+  }
+
+  .join-url {
+    color: #9da3bb;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  #overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.2rem;
+    background: rgba(0,0,0,0.9);
+  }
+
+  #overlay.show { display: flex; }
+
+  #overlay .crown {
+    font-size: 5rem;
+    line-height: 1;
+  }
+
+  #overlay h2 {
+    max-width: 90vw;
+    font-size: clamp(2.4rem, 8vw, 5.4rem);
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: var(--warning);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  #overlay p {
+    font-size: 1.1rem;
+    color: #8b90a5;
+    letter-spacing: 0.04em;
+  }
+
+  #overlay .btn-reset-big {
+    margin-top: 0.8rem;
+    background: transparent;
+    border: 1px solid #454a61;
+    color: #d7d9e7;
+    padding: 0.65rem 2rem;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: border-color 0.15s, background 0.15s;
+  }
+
+  #overlay .btn-reset-big:hover {
+    border-color: #8c91a8;
+    background: rgba(255,255,255,0.05);
+  }
+
+  @media (max-width: 820px) {
+    body { overflow: auto; }
+    header {
+      flex-wrap: wrap;
+      gap: 0.8rem 1.3rem;
+    }
+    .arena {
+      grid-template-columns: 1fr;
+      min-height: auto;
+    }
+    .panel {
+      min-height: 620px;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Beat The Clock</h1>
+  <div class="controls">
+    <label for="time-input">Time</label>
+    <input type="number" id="time-input" value="30" min="10" max="600">
+    <label for="time-input">sec</label>
+    <button class="btn-reset" onclick="doReset()">Reset</button>
+  </div>
+</header>
+
+<div class="arena">
+  <div class="panel p1" id="panel-1">
+    <div class="player-core">
+      <div class="player-name" id="name-1">Player 1</div>
+      <div class="clock grey" id="clock-1">0:30.0</div>
+      <div class="badge paused" id="badge-1">Ready</div>
+      <div class="bar-track">
+        <div class="bar-fill" id="bar-1" style="width:100%;background:#333"></div>
+      </div>
+    </div>
+    <div class="join-panel">
+      <img class="qr-code" src="/qr?p=1" alt="Player 1 QR code">
+      <div class="join-meta">
+        <div class="connection" id="conn-1">
+          <span class="connection-dot"></span>
+          <span id="conn-text-1">Waiting</span>
+        </div>
+        <div class="join-url">{{ player_urls["1"] }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel p2" id="panel-2">
+    <div class="player-core">
+      <div class="player-name" id="name-2">Player 2</div>
+      <div class="clock grey" id="clock-2">0:30.0</div>
+      <div class="badge paused" id="badge-2">Ready</div>
+      <div class="bar-track">
+        <div class="bar-fill" id="bar-2" style="width:100%;background:#333"></div>
+      </div>
+    </div>
+    <div class="join-panel">
+      <img class="qr-code" src="/qr?p=2" alt="Player 2 QR code">
+      <div class="join-meta">
+        <div class="connection" id="conn-2">
+          <span class="connection-dot"></span>
+          <span id="conn-text-2">Waiting</span>
+        </div>
+        <div class="join-url">{{ player_urls["2"] }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="crown">&#127942;</div>
+  <h2 id="winner-text">Player 1 Wins!</h2>
+  <p>Time ran out on the other side</p>
+  <button class="btn-reset-big" onclick="doReset()">Play Again</button>
+</div>
+
+<script>
+  const P1_COLOR = '#2ecc71';
+  const P2_COLOR = '#3b82f6';
+  let roundTime = 30;
+
+  const $ = id => document.getElementById(id);
+
+  function fmtTime(secs) {
+    const s = Math.max(0, secs);
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    const tenth = Math.floor((s % 1) * 10);
+    return `${m}:${String(sec).padStart(2, '0')}.${tenth}`;
+  }
+
+  function colorForTime(t, total) {
+    const pct = total > 0 ? t / total : 0;
+    if (pct > 0.5) return 'green';
+    if (pct > 0.25) return 'yellow';
+    if (pct > 0.1) return 'orange';
+    return 'red';
+  }
+
+  function applyState(state) {
+    roundTime = state.round_time;
+    $('time-input').value = Math.round(roundTime);
+    const anyRunning = ['1', '2'].some(pid => state.players[pid].running);
+
+    for (const pid of ['1', '2']) {
+      const p = state.players[pid];
+      const color = pid === '1' ? P1_COLOR : P2_COLOR;
+      updatePlayer(pid, p.time, p.running, anyRunning, p.name, p.connected, state.game_over, state.winner, color);
+    }
+
+    if (state.game_over && state.winner) {
+      const wname = state.players[state.winner].name;
+      $('winner-text').textContent = `${wname} Wins!`;
+      $('overlay').classList.add('show');
+    } else {
+      $('overlay').classList.remove('show');
+    }
+  }
+
+  function updatePlayer(pid, time, running, anyRunning, name, connected, gameOver, winner, color) {
+    const panel = $(`panel-${pid}`);
+    const clock = $(`clock-${pid}`);
+    const badge = $(`badge-${pid}`);
+    const bar = $(`bar-${pid}`);
+    const nameEl = $(`name-${pid}`);
+    const connection = $(`conn-${pid}`);
+    const connectionText = $(`conn-text-${pid}`);
+
+    nameEl.textContent = name;
+    clock.textContent = fmtTime(time);
+    bar.style.width = `${Math.max(0, Math.min(100, time / roundTime * 100)).toFixed(1)}%`;
+
+    connection.classList.toggle('online', connected);
+    connectionText.textContent = connected ? 'Connected' : 'Waiting';
+
+    clock.className = 'clock';
+    badge.style.background = '';
+    if (gameOver) {
+      if (winner === pid) {
+        clock.classList.add('green');
+        panel.className = `panel p${pid} champ`;
+        badge.className = 'badge winner';
+        badge.textContent = 'Winner';
+      } else {
+        clock.classList.add('red', 'pulse');
+        panel.className = `panel p${pid} loser`;
+        badge.className = 'badge out';
+        badge.textContent = "Time's Up";
+      }
+      bar.style.background = winner === pid ? '#2ecc71' : '#c0392b';
+    } else if (running) {
+      const clockColor = colorForTime(time, roundTime);
+      clock.classList.add(clockColor);
+      panel.className = `panel p${pid} active`;
+      badge.className = 'badge running';
+      badge.textContent = 'Active';
+      badge.style.background = color;
+      bar.style.background = color;
+    } else {
+      clock.classList.add(time <= 0 ? 'red' : 'grey');
+      panel.className = `panel p${pid}`;
+      badge.className = 'badge paused';
+      badge.textContent = anyRunning ? 'Waiting' : 'Ready';
+      bar.style.background = '#333';
+    }
+  }
+
+  const es = new EventSource('/events?role=host');
+  es.onmessage = event => {
+    const msg = JSON.parse(event.data);
+    if (msg.type === 'state') {
+      applyState(msg.state);
+    } else if (msg.type === 'tick') {
+      const pid = msg.pid;
+      const clock = $(`clock-${pid}`);
+      const bar = $(`bar-${pid}`);
+      clock.textContent = fmtTime(msg.time);
+      bar.style.width = `${Math.max(0, Math.min(100, msg.time / roundTime * 100)).toFixed(1)}%`;
+      clock.className = `clock ${colorForTime(msg.time, roundTime)}`;
+    }
+  };
+
+  function doReset() {
+    const t = parseFloat($('time-input').value) || 30;
+    fetch('/action', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({type: 'reset', round_time: t})
+    });
+  }
+</script>
+</body>
+</html>
